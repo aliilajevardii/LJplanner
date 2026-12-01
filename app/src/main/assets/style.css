@@ -10,3 +10,12 @@
 .week-full .week button:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor}
 .week-full .wrow:first-child{position:sticky;top:0;z-index:3}
 @media(orientation:landscape){main:has(.week){max-width:none}}
+
+nav button{padding:5px 2px;font-size:clamp(12px,3.45vw,15px)}
+.task small{margin-inline-start:auto}.day-picks,.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.day-picks label{display:flex;align-items:center;gap:6px;padding:4px 9px;margin:3px 0;background:#e9efe5;border-radius:10px}
+.day-picks input{width:18px;min-height:22px;accent-color:#32654e}
+fieldset{border:1px solid #ccd7c8;border-radius:12px;margin:14px 0;padding:10px}
+#colorTools{padding:8px 12px;background:#edf2e7;border-radius:12px;margin:8px 0}
+#customColor{height:46px}
+.scroll,.week-full .scroll{touch-action:pan-x pan-y}
