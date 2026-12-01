@@ -3,7 +3,7 @@ android {
     namespace 'ir.lj.planner'
     compileSdk 35
     defaultConfig {
-        applicationId 'ir.lj.planner'
+        applicationId 'ir.lj.aliplanner'
         minSdk 26
         targetSdk 35
         versionCode 2
