@@ -19,7 +19,20 @@ function message(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeou
 function persist(){if(Phone.save(JSON.stringify(data)))return true;data=JSON.parse(Phone.read());message('ذخیره انجام نشد. دوباره تلاش کنید.');return false;}
 function matches(e,k){return e.week<0?e.date===k:e.week===weekday(k)&&!(e.skip||[]).includes(k);}
 function agenda(k){return data.events.filter(e=>matches(e,k)).sort((a,b)=>a.start-b.start||a.end-b.end||a.title.localeCompare(b.title,'fa'));}
-function go(p){page=p;selected=today();closeSheet();render();window.scrollTo(0,0);}
+let landscape = false, fullscreen = false;
+function displayWeek(wide, full) {
+ landscape = wide; fullscreen = full;
+ document.body.classList.toggle('week-full', full);
+ Phone.weekDisplay(wide, full);
+}
+function changeMode(wide, full) {
+ const scroll = document.querySelector('.scroll');
+ const x = scroll.scrollLeft, y = scroll.scrollTop;
+ displayWeek(wide, full); render();
+ const next = document.querySelector('.scroll');
+ next.scrollLeft = x; next.scrollTop = y;
+}
+function go(p){if(landscape||fullscreen)displayWeek(false,false);page=p;selected=today();closeSheet();render();window.scrollTo(0,0);}
 function hero(label,title,info){return '<section class="hero"><small>'+label+'</small><h1>'+title+'</h1><span>'+info+'</span></section>';}
 function addBar(title,label){return '<div class="bar"><h2>'+title+'</h2><button class="add" id="new">＋ '+label+'</button></div>';}
 function agendaHTML(k){
@@ -46,7 +59,11 @@ function week(){
  });
  rows+='<div class="wrow"><button class="wday" data-week="'+d+'">'+day+'</button><div class="track" data-track="'+d+'" style="height:'+Math.max(54,ends.length*37+14)+'px">'+cells+'</div></div>';
  });
- return addBar('برنامه هفتگی','برنامه ثابت')+'<p class="muted">برای افزودن برنامه روی زمان دلخواه بزنید. جدول را افقی ورق بزنید.</p><div class="scroll"><div class="week"><div class="wrow"><div class="wday">ساعت</div><div class="track axis">'+axis+'</div></div>'+rows+'</div></div>';
+ const controls = fullscreen
+  ? '<div class="week-tools"><strong>برنامه هفتگی</strong><button id="full">خروج از تمام‌صفحه</button></div>'
+  : '<div class="week-tools"><button id="wide" aria-pressed="'+landscape+'">'+(landscape?'چرخش خودکار':'نمای افقی')+'</button><button id="full">تمام‌صفحه · فقط نمایش</button></div>';
+ const heading = fullscreen ? '' : addBar('برنامه هفتگی','برنامه ثابت');
+ return controls+heading+'<p class="muted week-help">برای افزودن برنامه روی زمان دلخواه بزنید. جدول را افقی ورق بزنید.</p><div class="scroll"><div class="week"><div class="wrow"><div class="wday">ساعت</div><div class="track axis">'+axis+'</div></div>'+rows+'</div></div>';
 }
 function calendar(){
  const m=JSON.parse(Phone.month(selected,0));let cells=days.map(d=>'<small>'+d[0]+'</small>').join('');cells+='<i></i>'.repeat(weekday(m.first));
@@ -60,11 +77,13 @@ function tasks(){
 function render(){
  document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('selected',b.dataset.page===page);b.setAttribute('aria-pressed',b.dataset.page===page);});
  $('main').innerHTML=({home,week,calendar,tasks}[page])();
- if(data.events.some(e=>e.alarm)&&(!Phone.notifications()||!Phone.exact()))$('main').insertAdjacentHTML('beforeend','<button class="notice" id="allow">'+(!Phone.notifications()?'فعال‌کردن اعلان برنامه‌ها':'اجازهٔ یادآوری دقیق در زمان شروع')+'</button>');
+ if(fullscreen)document.querySelectorAll('.week button').forEach(button=>button.disabled=true);
+ if(!fullscreen&&data.events.some(e=>e.alarm)&&(!Phone.notifications()||!Phone.exact()))$('main').insertAdjacentHTML('beforeend','<button class="notice" id="allow">'+(!Phone.notifications()?'فعال‌کردن اعلان برنامه‌ها':'اجازهٔ یادآوری دقیق در زمان شروع')+'</button>');
 }
 function closeSheet(){editor=null;$('sheet').hidden=true;}
-function back(){if(editor){closeSheet();return true;}if(page!=='home'){go('home');return true;}return false;}
+function back(){if(fullscreen){changeMode(landscape,false);return true;}if(editor){closeSheet();return true;}if(page!=='home'){go('home');return true;}return false;}
 function openEditor(e,day,start){
+ if(fullscreen)return;
  const k=page==='calendar'?selected:today(),weekly=page==='week';
  editor={existing:e||null,k,weekly,color:e?e.color:0};
  const a=e?e.start:(start??540),b=e?e.end:Math.min(1440,a+60);
@@ -88,6 +107,9 @@ document.addEventListener('submit',ev=>{
 });
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('button'), d=b?b.dataset:{};
+ if(b && b.id==='full')return changeMode(landscape,!fullscreen);
+ if(fullscreen)return;
+ if(b && b.id==='wide')return changeMode(!landscape,false);
  if(ev.target===$('sheet')||b?.id==='cancel')return closeSheet();
  if(d.page)return go(d.page);
  if(b?.id==='brand'||b?.id==='todayBtn')return go('home');

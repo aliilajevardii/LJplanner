@@ -19,10 +19,15 @@ public class Main extends Activity {
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(Reminder.CHANNEL,"یادآور برنامه",NotificationManager.IMPORTANCE_HIGH));
         web=new WebView(this);
         web.setBackgroundColor(0xfff7f8f2);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(0xfff7f8f2);
+        int gutter = Math.round(8 * getResources().getDisplayMetrics().density);
+        frame.setPadding(0, gutter, 0, gutter);
+        frame.addView(web);
         if(Build.VERSION.SDK_INT>=30){
-            web.setOnApplyWindowInsetsListener((v,insets)->{
+            frame.setOnApplyWindowInsetsListener((v,insets)->{
                 android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return WindowInsets.CONSUMED;
+                v.setPadding(bars.left,bars.top + gutter,bars.right,bars.bottom + gutter);return WindowInsets.CONSUMED;
             });
             getWindow().setDecorFitsSystemWindows(false);
         }
@@ -34,13 +39,33 @@ public class Main extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
         });
         web.addJavascriptInterface(new Bridge(),"Phone");
-        setContentView(web);
+        setContentView(frame);
         web.loadUrl("file:///android_asset/index.html");
     }
     @Override public void onBackPressed(){web.evaluateJavascript("back()", result->{if("false".equals(result)) super.onBackPressed();});}
     @Override public void onResume(){super.onResume();if(web!=null)web.evaluateJavascript("window.render && render()",null);}
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);web.evaluateJavascript("render()",null);}
     public class Bridge {
+        @JavascriptInterface public void weekDisplay(boolean landscape, boolean fullscreen) {
+            runOnUiThread(() -> {
+                setRequestedOrientation(landscape
+                    ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                if (Build.VERSION.SDK_INT >= 30) {
+                    WindowInsetsController controller = getWindow().getInsetsController();
+                    if (controller != null) {
+                        controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                        if (fullscreen) controller.hide(WindowInsets.Type.systemBars());
+                        else controller.show(WindowInsets.Type.systemBars());
+                    }
+                } else {
+                    int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    if (fullscreen) flags |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                    getWindow().getDecorView().setSystemUiVisibility(flags);
+                }
+            });
+        }
         @JavascriptInterface public String read(){return Reminder.data(Main.this);}
         @JavascriptInterface public boolean save(String json){return Reminder.save(Main.this,json);}
         @JavascriptInterface public boolean notifications(){return getSystemService(NotificationManager.class).areNotificationsEnabled() && getSystemService(NotificationManager.class).getNotificationChannel(Reminder.CHANNEL).getImportance()!=NotificationManager.IMPORTANCE_NONE;}
